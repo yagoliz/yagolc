@@ -1,0 +1,50 @@
+---
+import type { CollectionEntry } from "astro:content";
+import Authors from "./Authors.astro";
+
+interface Props {
+    pub: CollectionEntry<"publications">;
+}
+
+const { pub } = Astro.props;
+---
+
+<a href={`/publications/${pub.id}`}>
+    <span class="title">{pub.data.title}</span>
+    <span class="detail"><Authors names={pub.data.authors} /></span>
+    {pub.data.venue && <span class="detail venue">{pub.data.venue}</span>}
+</a>
+
+<style>
+    a {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        max-width: var(--measure);
+        color: inherit;
+    }
+    a:hover {
+        text-decoration: none;
+    }
+
+    .title {
+        font-size: 1.1rem;
+        font-weight: 700;
+        line-height: 1.4;
+    }
+    a:hover .title {
+        color: var(--color-accent-hover);
+        text-decoration: underline;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 0.2em;
+    }
+
+    .detail {
+        font-size: 0.9rem;
+        line-height: 1.55;
+        color: var(--color-text-muted);
+    }
+    .venue {
+        font-style: italic;
+    }
+</style>

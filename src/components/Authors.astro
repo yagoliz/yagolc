@@ -1,0 +1,17 @@
+---
+interface Props {
+    names: string;
+}
+
+// Keep the site owner findable in long author lists
+const ME = "Y Lizarribar";
+const [before, ...after] = Astro.props.names.split(ME);
+---
+
+{before}{after.length > 0 && <><strong>{ME}</strong>{after.join(ME)}</>}
+
+<style>
+    strong {
+        color: var(--color-text);
+    }
+</style>
