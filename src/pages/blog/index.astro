@@ -24,6 +24,7 @@ const posts = (await getCollection("blog"))
                   year: "numeric",
                   month: "short",
                   day: "numeric",
+                  timeZone: "UTC",
                 })}
               </time>
               {post.data.description && (
@@ -45,7 +46,7 @@ const posts = (await getCollection("blog"))
   }
 
   h1 {
-    margin-bottom: 2rem;
+    margin-bottom: 3rem;
   }
 
   .empty {
@@ -56,42 +57,55 @@ const posts = (await getCollection("blog"))
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-  }
-
-  .post-list li {
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
-  }
-
-  .post-list li:hover {
-    border-color: var(--color-accent);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-    transform: translateY(-2px);
+    gap: 2.5rem;
   }
 
   .post-link {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 1rem 1.25rem;
+    display: grid;
+    grid-template-columns: var(--gutter) minmax(0, var(--measure));
+    gap: 0.3rem 2rem;
+    align-items: baseline;
     color: inherit;
+  }
+  .post-link:hover {
     text-decoration: none;
   }
 
   .post-title {
-    font-weight: 500;
+    grid-column: 2;
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .post-link:hover .post-title {
+    color: var(--color-accent-hover);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
   }
 
   time {
+    grid-column: 1;
+    grid-row: 1;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: 0.9rem;
   }
 
   .post-desc {
+    grid-column: 2;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
-    margin-top: 0.25rem;
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 700px) {
+    .post-link {
+      grid-template-columns: 1fr;
+    }
+    .post-title,
+    .post-desc,
+    time {
+      grid-column: 1;
+      grid-row: auto;
+    }
   }
 </style>

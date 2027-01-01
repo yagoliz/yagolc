@@ -1,0 +1,193 @@
+---
+// TDOA (time difference of arrival) plot. Four fixed receivers, one transmitter.
+// Each curve joins every point with the same arrival-time difference between two
+// receivers, so all curves cross at the transmitter. It rests on the element
+// marked [data-transmitter] and follows the pointer inside [data-tdoa].
+// Receiver positions are fractions of the plot area.
+const receivers = [
+    { x: 0.035, y: 0.1 },
+    { x: 0.57, y: 0.13 },
+    { x: 0.96, y: 0.3 },
+    { x: 0.64, y: 0.9 },
+];
+---
+
+<svg class="plot" aria-hidden="true" data-receivers={JSON.stringify(receivers)}>
+    <g class="curves"></g>
+    <g class="receivers">
+        {receivers.map(() => <path d="M0-8 8 6H-8Z" />)}
+    </g>
+    <g class="fix">
+        <circle r="13"></circle>
+        <path d="M-20 0H-6M6 0H20M0-20V-6M0 6V20"></path>
+    </g>
+</svg>
+
+<style>
+    .plot {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        fill: none;
+    }
+
+    .curves :global(path) {
+        stroke: var(--color-accent);
+        stroke-width: 1.5;
+        opacity: 0.55;
+    }
+
+    .receivers path {
+        fill: var(--color-field);
+        stroke: var(--color-accent);
+        stroke-width: 2;
+        visibility: hidden;
+    }
+    .receivers path[transform] {
+        visibility: visible;
+    }
+
+    .fix {
+        stroke: var(--color-signal);
+        stroke-width: 2;
+        visibility: hidden;
+    }
+    .fix.tracking {
+        visibility: visible;
+    }
+</style>
+
+<script>
+    type Point = { x: number; y: number };
+
+    /** One branch of the hyperbola |XA| - |XB| = |PA| - |PB|, as an SVG path. */
+    function curve(a: Point, b: Point, p: Point, reach: number): string {
+        const half = Math.hypot(b.x - a.x, b.y - a.y) / 2;
+        const ux = (b.x - a.x) / (2 * half);
+        const uy = (b.y - a.y) / (2 * half);
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        const major =
+            (Math.hypot(p.x - a.x, p.y - a.y) -
+                Math.hypot(p.x - b.x, p.y - b.y)) /
+            2;
+        const minor = Math.sqrt(Math.max(half * half - major * major, 1));
+        const limit = Math.asinh(reach / minor);
+        const steps = 72;
+        let d = "";
+        for (let i = 0; i <= steps; i++) {
+            const t = limit * ((2 * i) / steps - 1);
+            const along = major * Math.cosh(t);
+            const across = minor * Math.sinh(t);
+            const x = cx + along * ux - across * uy;
+            const y = cy + along * uy + across * ux;
+            d += `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+        }
+        return d;
+    }
+
+    const area = document.querySelector<HTMLElement>("[data-tdoa]");
+    const plot = area?.querySelector<SVGSVGElement>(".plot");
+    const home = area?.querySelector<HTMLElement>("[data-transmitter]");
+
+    if (area && plot && home) {
+        const spots: Point[] = JSON.parse(plot.dataset.receivers!);
+        const marks = plot.querySelectorAll(".receivers path");
+        const fix = plot.querySelector(".fix")!;
+        const group = plot.querySelector(".curves")!;
+        const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+        const pairs = spots.flatMap((_, i) =>
+            spots.slice(i + 1).map((_, j) => [i, i + 1 + j]),
+        );
+        const paths = pairs.map(() =>
+            group.appendChild(
+                document.createElementNS("http://www.w3.org/2000/svg", "path"),
+            ),
+        );
+
+        let receivers: Point[] = [];
+        let rest: Point = { x: 0, y: 0 };
+        let reach = 0;
+        let now: Point | null = null;
+        let pointer: Point | null = null;
+        let frame = 0;
+
+        function draw() {
+            fix.setAttribute("transform", `translate(${now!.x} ${now!.y})`);
+            paths.forEach((path, k) => {
+                const [i, j] = pairs[k];
+                path.setAttribute(
+                    "d",
+                    curve(receivers[i], receivers[j], now!, reach),
+                );
+            });
+        }
+
+        function step() {
+            frame = 0;
+            const goal = pointer ?? rest;
+            const dx = goal.x - now!.x;
+            const dy = goal.y - now!.y;
+            const settled = still.matches || Math.hypot(dx, dy) < 0.5;
+            const ease = pointer ? 0.3 : 0.07;
+            now = settled
+                ? { ...goal }
+                : { x: now!.x + dx * ease, y: now!.y + dy * ease };
+            draw();
+            if (!settled) request();
+        }
+
+        function request() {
+            frame ||= requestAnimationFrame(step);
+        }
+
+        function measure() {
+            const box = plot!.getBoundingClientRect();
+            const target = home!.getBoundingClientRect();
+            receivers = spots.map((s) => ({
+                x: s.x * box.width,
+                y: s.y * box.height,
+            }));
+            marks.forEach((mark, i) =>
+                mark.setAttribute(
+                    "transform",
+                    `translate(${receivers[i].x} ${receivers[i].y})`,
+                ),
+            );
+            rest = {
+                x: target.left + target.width / 2 - box.left,
+                y: target.top + target.height / 2 - box.top,
+            };
+            reach = box.width + box.height;
+            // On load the estimate starts off-target and homes in on the photo
+            now ??= { x: box.width * 0.3, y: box.height * 0.75 };
+            request();
+        }
+
+        function track(event: PointerEvent) {
+            const box = plot!.getBoundingClientRect();
+            const x = event.clientX - box.left;
+            const y = event.clientY - box.top;
+            const inside =
+                x >= 0 && y >= 0 && x <= box.width && y <= box.height;
+            pointer = inside ? { x, y } : null;
+            fix.classList.toggle("tracking", inside);
+            request();
+        }
+
+        function release() {
+            pointer = null;
+            fix.classList.remove("tracking");
+            request();
+        }
+
+        area.addEventListener("pointerdown", track);
+        area.addEventListener("pointermove", track);
+        area.addEventListener("pointerleave", release);
+        area.addEventListener("pointercancel", release);
+        new ResizeObserver(measure).observe(plot);
+    }
+</script>

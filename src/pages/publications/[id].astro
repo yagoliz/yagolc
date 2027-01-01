@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
+import Authors from "../../components/Authors.astro";
 import { getCollection, render } from "astro:content";
 
 export async function getStaticPaths() {
@@ -15,11 +16,11 @@ const { Content } = await render(pub);
   <article class="narrow">
     <header>
       <h1>{pub.data.title}</h1>
-      <span class="authors">{pub.data.authors}</span>
+      <span class="authors"><Authors names={pub.data.authors} /></span>
       {pub.data.venue && <span class="venue">{pub.data.venue}</span>}
       <div class="meta">
         <time datetime={pub.data.date.toISOString()}>
-          {pub.data.date.getFullYear()}
+          {pub.data.date.getUTCFullYear()}
         </time>
         {pub.data.doi && (
           <a
@@ -52,8 +53,7 @@ const { Content } = await render(pub);
 
 <style>
   .narrow {
-    max-width: var(--max-width);
-    margin: 0 auto;
+    max-width: var(--measure);
   }
 
   header {
